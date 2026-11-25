@@ -39,8 +39,8 @@ reset date (`Aug 1` — derived locally as the 1st of next month, since the API
 doesn't report it), `--spend-reset-format relative|both` turns that date into
 a countdown like the window resets (`14d8h`) or shows both (`14d8h · Aug 1`),
 `--show-daily-budget` (opt-in) appends (` · $14.32/day`) what's left of the cap spread evenly
-over the days until it resets, today included (`$157.50` left with 11 days to
-go → `$14.32/day`; `$0.00/day` once the cap is spent), and `--show-limit-resets=false` drops the per-window countdowns on the 7d/model
+over the days until it resets, today included (see [Daily budget](#daily-budget)
+for how it's calculated), and `--show-limit-resets=false` drops the per-window countdowns on the 7d/model
 limits.
 
 > **Your total credit balance can't be shown.** The usage API reports the
@@ -116,6 +116,50 @@ claude-usage --version                # print version and exit
 
 Both `--pretty` and `--text-only` order the metrics with the 5h window last
 (next to the reset countdown).
+
+## Daily budget
+
+On an account with a monthly `$`-cap, `--show-daily-budget` (or the
+statusline's `budget` segment) shows how much you can spend per day for the
+rest of the month and still stay under the cap:
+
+```
+daily budget = (cap − spent this month) ÷ days left, today included
+```
+
+- **Cap and spent** come from Anthropic's usage endpoint: the same numbers as
+  claude.ai → Settings → Usage. Spent covers the whole account this month
+  (Claude Code on any machine, plus claude.ai), including today so far.
+- **Days left** counts down to the cap's reset at 00:00 UTC on the 1st of next
+  month. Today counts as a whole day however much of it is left, so on the last
+  day of the month there is 1 day left.
+- The result is rounded to the cent. Once the cap is spent, it shows `$0.00/day`.
+
+For example, a `$300` cap with `$142.50` spent and 11 days left:
+`($300 − $142.50) ÷ 11 = $14.32/day`.
+
+**It's recalculated on every refresh, not fixed for the day.** What you spend
+today comes off the remainder straight away, while today still counts as one of
+the days left. So the figure drops as you spend during the day, and goes up
+when the day ends. Continuing the example:
+
+| When | Spent | Days left | Daily budget |
+|---|---|---|---|
+| This morning | `$142.50` | 11 | `$157.50 ÷ 11 = $14.32` |
+| After spending `$20` today | `$162.50` | 11 | `$137.50 ÷ 11 = $12.50` |
+| Tomorrow, 00:00 UTC | `$162.50` | 10 | `$137.50 ÷ 10 = $13.75` |
+
+Spend exactly the daily budget every day and you reach the cap as it resets.
+Spend more and the figure drops for the days that remain; spend less and it
+rises.
+
+**The day changes at 00:00 UTC, not at your local midnight.** In Central
+Europe that's 01:00 in winter and 02:00 in summer, and in the Americas it's
+the evening before.
+
+It only shows where there's a `$`-cap: USD-budget seats, and Pro / Max seats
+with usage credits switched on. A seat with only plan windows shows nothing.
+`--json` adds `spend.days_left` and `spend.daily_budget`.
 
 ## Theming
 
