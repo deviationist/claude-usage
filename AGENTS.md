@@ -265,3 +265,29 @@ without asking; the design questions below are unsettled.
   - How it renders in **both** pretty and `--table` modes, and whether it
     participates in the `spend_on` gate that decides if the `$` group shows at
     all.
+- **Auto cache warming** (raised 2026-12-01). Keep each account's cache from
+  going cold, so the statusline never paints empty or long-stale numbers. Today
+  the cache refreshes only when something calls `claude-usage`, which leaves two
+  cold cases:
+  - **Missing**: first run, a new account, or after a reboot (macOS clears
+    `$TMPDIR`). `--no-block` prints nothing on that repaint and only then
+    starts the first fetch.
+  - **Stale**: after sleep or a long idle spell, the first repaint serves the
+    old numbers (stale-while-revalidate); only the next one is current.
+
+  Open questions:
+  - Trigger: a launchd agent / systemd user timer installed by an opt-in
+    command (the repo installs nothing today; it's a sourced function), or a
+    Claude Code `SessionStart` hook that refreshes in the background, so the
+    first paint of a session has data.
+  - Interval: never below the 120 s TTL, skip while the cache is fresh, keep
+    the `.fail` backoff. The endpoint is undocumented; polling all day risks
+    429s.
+  - Tokens: this repo only reads tokens, never refreshes them, so an idle
+    account's token expires and warming stops until Claude Code runs again.
+    Warming parked accounts would have to go through `claude-profile`, which
+    owns token refresh.
+  - Scope: the default dir only, every `claude-profile` account, or a list in
+    the config file.
+  - A durable cache location (e.g. `~/.cache/claude-usage/`) would turn the
+    after-reboot "missing" case into "stale" without any scheduler.
